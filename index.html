@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="el" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>Stock &amp; Barcode Inventory</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-grad: radial-gradient(circle at 20% -10%, rgba(59,130,246,0.18), transparent 45%),
+                 radial-gradient(circle at 90% 10%, rgba(16,185,129,0.12), transparent 40%);
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-solid: #111827;
+      --surface-2: #1e293b;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-2: #2563eb;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --border: rgba(148, 163, 184, 0.18);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --radius: 18px;
+    }
+    [data-theme="light"] {
+      --bg: #f4f7fb;
+      --bg-grad: radial-gradient(circle at 15% -10%, rgba(59,130,246,0.12), transparent 45%),
+                 radial-gradient(circle at 90% 0%, rgba(16,185,129,0.09), transparent 40%);
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --surface-2: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, 0.12);
+      --shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg-grad), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 92px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, var(--primary), var(--success));
+      display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 1rem;
+      box-shadow: 0 6px 16px rgba(59,130,246,0.35);
+    }
+    .brand h1 { margin: 0; font-size: 1rem; font-weight: 800; letter-spacing: -0.01em; }
+    .brand small { display: block; font-size: 0.72rem; color: var(--muted); }
+    .badges { display: flex; align-items: center; gap: 6px; }
+    .badge {
+      font-size: 0.72rem; font-weight: 700; padding: 5px 9px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); white-space: nowrap;
+    }
+    main { max-width: 740px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 14px; }
+    .tab-panel { display: none; flex-direction: column; gap: 14px; }
+    .tab-panel.active { display: flex; animation: fadeIn 0.18s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .card-title { margin: 0 0 10px; font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .row > .btn, .row > input, .row > select { flex: 1; min-width: 0; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+
+    label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+    input, select {
+      width: 100%; padding: 12px 13px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-solid);
+      color: var(--text); font-size: 0.98rem; min-height: 46px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59,130,246,0.18); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      border: 1px solid transparent; border-radius: 12px; padding: 12px 14px;
+      font-size: 0.92rem; font-weight: 700; cursor: pointer; min-height: 46px;
+      background: var(--surface-2); color: var(--text); transition: transform 0.08s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; }
+    .btn-success { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-danger { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+    .btn-outline { background: transparent; border-color: var(--border); }
+    .btn-sm { padding: 8px 11px; min-height: 38px; font-size: 0.83rem; border-radius: 10px; }
+
+    #reader {
+      width: 100%; min-height: 230px; background: #020617;
+      border-radius: 14px; overflow: hidden; border: 1px solid var(--border);
+    }
+    #reader video { width: 100% !important; height: auto !important; object-fit: cover; }
+
+    .search-results {
+      margin-top: 10px; display: none; flex-direction: column; gap: 6px;
+      max-height: 270px; overflow-y: auto;
+    }
+    .search-item {
+      width: 100%; text-align: left; background: var(--surface-solid);
+      border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px;
+      color: var(--text); cursor: pointer;
+    }
+    .search-item:hover { border-color: var(--primary); }
+
+    .dropzone {
+      border: 2px dashed rgba(59,130,246,0.45); border-radius: var(--radius);
+      padding: 24px 16px; text-align: center; color: var(--muted); cursor: pointer;
+      background: rgba(59,130,246,0.04);
+    }
+    .dropzone.drag { border-color: var(--primary); background: rgba(59,130,246,0.12); }
+
+    .chip {
+      padding: 8px 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-solid); color: var(--text); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+    .item-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 15px;
+      padding: 14px; display: flex; flex-direction: column; gap: 8px; box-shadow: var(--shadow);
+    }
+    .item-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+    .item-title { font-weight: 700; font-size: 0.96rem; line-height: 1.35; }
+    .qty-pill {
+      background: rgba(16,185,129,0.16); color: var(--success); border: 1px solid rgba(16,185,129,0.35);
+      padding: 4px 10px; border-radius: 999px; font-weight: 800; font-size: 0.9rem; white-space: nowrap;
+    }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 0.79rem; color: var(--muted); }
+    .var-pos { color: var(--success); font-weight: 700; }
+    .var-neg { color: var(--danger); font-weight: 700; }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      backdrop-filter: blur(16px); background: var(--surface);
+      border-top: 1px solid var(--border);
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 0.72rem; font-weight: 700;
+      padding: 7px 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+    }
+    .nav-btn.active { color: var(--primary); background: rgba(59,130,246,0.12); }
+    .nav-btn .ico { font-size: 1.25rem; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100; background: rgba(2,6,23,0.72);
+      backdrop-filter: blur(6px); display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface-solid); width: 100%; max-width: 640px; max-height: 92vh; overflow-y: auto;
+      border-radius: 22px 22px 0 0; border-top: 1px solid var(--border);
+      padding: 18px 16px 26px; display: flex; flex-direction: column; gap: 12px;
+    }
+    @media (min-width: 640px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+      .modal { border-radius: 22px; border: 1px solid var(--border); }
+    }
+
+    .toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%) translateY(-10px);
+      background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 999px;
+      font-size: 0.86rem; font-weight: 700; z-index: 200; opacity: 0; pointer-events: none; transition: 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-logo">S</div>
+    <div>
+      <h1>Stock &amp; Barcode</h1>
+      <small>Απογραφή &amp; Export</small>
+    </div>
+  </div>
+  <div class="badges">
+    <span class="badge" id="catalogBadge">XML: 0</span>
+    <span class="badge" id="countBadge">Λίστα: 0</span>
+    <button class="btn btn-sm btn-outline" id="themeToggle" title="Θέμα">🌓</button>
+  </div>
+</header>
+
+<div class="toast" id="toast"></div>
+
+<main>
+  <!-- TAB 1: SCAN & SEARCH -->
+  <section id="tab-scan" class="tab-panel active">
+    <div class="card">
+      <div class="card-title"><span>🔎 Αναζήτηση &amp; Bluetooth / HID</span></div>
+      <div class="row">
+        <input type="text" id="hidInput" placeholder="Όνομα, MPN, SKU, Barcode ή scan..." autocomplete="off" inputmode="none" />
+        <button class="btn btn-outline" id="btnToggleKeyboard" style="flex:0 0 auto;">⌨️ Κρυφό</button>
+        <button class="btn btn-primary" id="btnManualSearch" style="flex:0 0 auto;">🔍</button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>📷 Live Camera Scanner</span></div>
+      <div class="row" style="margin-bottom:10px;">
+        <select id="cameraSelect" aria-label="Επιλογή κάμερας"></select>
+        <button class="btn btn-primary" id="btnToggleCam">Έναρξη</button>
+      </div>
+      <div id="reader"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-outline btn-sm" id="btnTorch" disabled>🔦 Φακός</button>
+        <button class="btn btn-outline btn-sm" id="btnPauseResume" disabled>⏸ Παύση</button>
+        <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer;">
+          🖼️ Φωτογραφία
+          <input type="file" id="photoInput" accept="image/*" capture="environment" hidden />
+        </label>
+      </div>
+      <div id="zoomWrap" style="margin-top:10px; display:none;">
+        <label for="zoomRange">Zoom: <span id="zoomVal">1.0x</span></label>
+        <input type="range" id="zoomRange" min="1" max="5" step="0.1" value="1" />
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: INVENTORY -->
+  <section id="tab-list" class="tab-panel">
+    <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+      <input type="search" id="listSearch" placeholder="Φιλτράρισμα λίστας απογραφής..." />
+      <div class="row">
+        <button class="chip active" data-filter="all">Όλα (<span id="fAll">0</span>)</button>
+        <button class="chip" data-filter="diff">Με διαφορά (<span id="fDiff">0</span>)</button>
+        <button class="chip" data-filter="unknown">Νέα (<span id="fUnknown">0</span>)</button>
+      </div>
+    </div>
+    <div id="inventoryList" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </section>
+
+  <!-- TAB 3: XML -->
+  <section id="tab-xml" class="tab-panel">
+    <div class="card">
+      <div class="dropzone" id="xmlDropzone">
+        <div style="font-size:2rem;">🗂️</div>
+        <div style="font-weight:700; color:var(--text); margin-top:6px;">Σύρε XML ή πάτα για επιλογή</div>
+        <div style="font-size:0.8rem; margin-top:4px;">Skroutz / Merchant / Custom XML → IndexedDB</div>
+        <input type="file" id="xmlFileInput" accept=".xml,text/xml,application/xml" hidden />
+      </div>
+      <div id="xmlStatus" style="margin-top:10px; font-size:0.86rem; color:var(--muted);"></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-outline" id="btnRemapXml" disabled>⚙️ Mapping Πεδίων</button>
+        <button class="btn btn-danger" id="btnClearCatalog">Διαγραφή XML</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: EXPORT & BACKUP -->
+  <section id="tab-export" class="tab-panel">
+    <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="card-title"><span>📤 Εξαγωγή (Template Export)</span></div>
+      <div class="grid-2">
+        <button class="btn btn-success" id="btnExportXlsx">📊 Excel (.xlsx)</button>
+        <button class="btn btn-primary" id="btnExportCsv">📄 CSV (UTF-8 ; )</button>
+      </div>
+      <div style="font-size:0.78rem; color:var(--muted); line-height:1.45;">
+        Στήλες: <b>Product ID</b>, <b>Product Combinations ID</b> (κενό), <b>Όνομα προϊόντος</b>, <b>Reference code</b> (MPN), <b>Enabled</b> (1), <b>Ποσότητα</b> (η δική σου), <b>Displayed text when in-stock</b> (Άμεση παραλαβή).
+      </div>
+    </div>
+
+    <div class="card" style="display:flex; flex-direction:column; gap:10px;">
+      <div class="card-title"><span>💾 Backup &amp; Ρυθμίσεις</span></div>
+      <div class="grid-2">
+        <button class="btn btn-outline" id="btnBackupJson">⬇️ Backup JSON</button>
+        <label class="btn btn-outline" style="margin:0; cursor:pointer;">
+          ⬆️ Restore JSON
+          <input type="file" id="restoreJsonInput" accept=".json,application/json" hidden />
+        </label>
+      </div>
+      <div class="row" style="margin-top:4px;">
+        <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text);"><input type="checkbox" id="optBeep" checked style="width:auto;min-height:auto;"> Beep</label>
+        <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text);"><input type="checkbox" id="optVibrate" checked style="width:auto;min-height:auto;"> Δόνηση</label>
+        <label style="display:flex; align-items:center; gap:6px; margin:0; color:var(--text);"><input type="checkbox" id="optAutoPause" checked style="width:auto;min-height:auto;"> Auto-Pause</label>
+      </div>
+      <button class="btn btn-danger" id="btnClearInventory">🗑️ Καθαρισμός Λίστας</button>
+    </div>
+  </section>
+</main>
+
+<!-- PRODUCT MODAL -->
+<div class="modal-backdrop" id="productModal">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;">
+      <h3 style="margin:0;">Καταμέτρηση Προϊόντος</h3>
+      <button class="btn btn-sm btn-outline" id="pmClose" style="flex:0 0 auto;">✕</button>
+    </div>
+    <div id="pmUnknownNote" style="display:none; font-size:0.83rem; color:var(--warning);">
+      ⚠️ Δεν βρέθηκε στο XML. Μπορείς να το καταχωρήσεις ως νέο.
+    </div>
+    <div><label>Όνομα προϊόντος</label><input type="text" id="pmName" /></div>
+    <div class="grid-2">
+      <div><label>Product ID (XML)</label><input type="text" id="pmProductId" /></div>
+      <div><label>Reference code / MPN</label><input type="text" id="pmMpn" /></div>
+    </div>
+    <div class="grid-2">
+      <div><label>Barcode / EAN</label><input type="text" id="pmBarcode" /></div>
+      <div><label>SKU</label><input type="text" id="pmSku" /></div>
+    </div>
+    <div id="pmExistingBox" style="display:none; padding:10px 12px; border-radius:12px; background:var(--surface-2); font-size:0.85rem;">
+      Ήδη στη λίστα: <b id="pmExistingQty">0</b>
+      <div class="row" style="margin-top:8px;">
+        <button class="chip active" id="modeAdd" type="button">Προσθήκη</button>
+        <button class="chip" id="modeReplace" type="button">Αντικατάσταση</button>
+      </div>
+    </div>
+    <div>
+      <label>Ποσότητα (που θα μπει στο Export)</label>
+      <input type="number" id="pmQty" value="1" min="0" step="1" style="font-size:1.35rem; font-weight:800; text-align:center;" />
+      <div class="grid-4" style="margin-top:8px;">
+        <button class="btn btn-outline" type="button" data-delta="-1">-1</button>
+        <button class="btn btn-outline" type="button" data-delta="1">+1</button>
+        <button class="btn btn-outline" type="button" data-delta="5">+5</button>
+        <button class="btn btn-outline" type="button" data-delta="10">+10</button>
+      </div>
+    </div>
+    <button class="btn btn-success" id="pmSave">✅ Αποθήκευση στη λίστα</button>
+  </div>
+</div>
+
+<!-- XML MAPPING MODAL -->
+<div class="modal-backdrop" id="mappingModal">
+  <div class="modal">
+    <div class="row" style="justify-content:space-between;">
+      <h3 style="margin:0;">Αντιστοίχιση Πεδίων XML</h3>
+      <button class="btn btn-sm btn-outline" id="mmClose" style="flex:0 0 auto;">✕</button>
+    </div>
+    <div><label>Tag Προϊόντος</label><select id="mmNode"></select></div>
+    <div class="grid-2">
+      <div><label>Product ID</label><select id="mmId"></select></div>
+      <div><label>Name</label><select id="mmName"></select></div>
+      <div><label>MPN (Reference)</label><select id="mmMpn"></select></div>
+      <div><label>Barcode/EAN</label><select id="mmBarcode"></select></div>
+      <div><label>SKU</label><select id="mmSku"></select></div>
+      <div><label>XML Stock (σύγκριση)</label><select id="mmStock"></select></div>
+    </div>
+    <button class="btn btn-primary" id="mmApply">Εισαγωγή στο IndexedDB</button>
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-tab="tab-scan"><span class="ico">📷</span>Σάρωση</button>
+  <button class="nav-btn" data-tab="tab-list"><span class="ico">📋</span>Λίστα</button>
+  <button class="nav-btn" data-tab="tab-xml"><span class="ico">🗂️</span>XML</button>
+  <button class="nav-btn" data-tab="tab-export"><span class="ico">📤</span>Export</button>
+</nav>
+
+<script>
+(() => {
+  'use strict';
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  }
+
+  const toastEl = document.getElementById('toast');
+  let toastTimer;
+  const toast = (m) => {
+    toastEl.textContent = m; toastEl.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  };
+
+  let audioCtx = null;
+  const beep = () => {
+    if (!document.getElementById('optBeep').checked) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = 1046; g.gain.value = 0.14;
+      o.connect(g); g.connect(audioCtx.destination); o.start(); setTimeout(() => o.stop(), 105);
+    } catch (_) {}
+  };
+  const vibrate = () => { if (document.getElementById('optVibrate').checked && navigator.vibrate) navigator.vibrate(85); };
+
+  const themeToggle = document.getElementById('themeToggle');
+  document.documentElement.setAttribute('data-theme', localStorage.getItem('sbi_theme') || 'dark');
+  themeToggle.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next); localStorage.setItem('sbi_theme', next);
+  });
+
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active'); document.getElementById(btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'tab-list') renderInventory();
+  }));
+
+  // IndexedDB
+  let db = null;
+  const openDB = () => new Promise((res, rej) => {
+    const r = indexedDB.open('StockBarcodeInventoryDB', 2);
+    r.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('catalog')) {
+        const s = d.createObjectStore('catalog', { keyPath: '_key' });
+        s.createIndex('barcode', 'barcodeNorm'); s.createIndex('mpn', 'mpnNorm'); s.createIndex('sku', 'skuNorm');
+      }
+      if (!d.objectStoreNames.contains('inventory')) d.createObjectStore('inventory', { keyPath: 'key' });
+    };
+    r.onsuccess = () => { db = r.result; res(db); };
+    r.onerror = () => rej(r.error);
+  });
+  const norm = (v) => String(v || '').trim().toUpperCase().replace(/\s+/g, '');
+  const txDone = (tx) => new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+
+  async function replaceCatalog(items) {
+    const tx = db.transaction('catalog', 'readwrite'), s = tx.objectStore('catalog');
+    s.clear();
+    items.forEach((it, idx) => {
+      const bN = norm(it.barcode), mN = norm(it.mpn), sN = norm(it.sku);
+      s.put({ ...it, _key: bN || mN || sN || it.productId || ('item_' + idx), barcodeNorm: bN, mpnNorm: mN, skuNorm: sN });
+    });
+    await txDone(tx); await refreshBadges();
+  }
+
+  function searchCatalog(query, limit = 12) {
+    const raw = String(query || '').trim(), qN = norm(raw);
+    const terms = raw.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) return Promise.resolve([]);
+    return new Promise((res) => {
+      const tx = db.transaction('catalog', 'readonly'), exact = [], partial = [], seen = new Set();
+      tx.objectStore('catalog').openCursor().onsuccess = (e) => {
+        const c = e.target.result;
+        if (!c) return res([...exact, ...partial].slice(0, limit));
+        const v = c.value;
+        if (seen.has(v._key)) return c.continue();
+        if (qN && (v.barcodeNorm === qN || v.mpnNorm === qN || v.skuNorm === qN)) { seen.add(v._key); exact.push(v); }
+        else if (partial.length < limit * 2) {
+          const hay = `${v.name || ''} ${v.barcode || ''} ${v.sku || ''} ${v.mpn || ''} ${v.productId || ''}`.toLowerCase();
+          if (terms.every(t => hay.includes(t))) { seen.add(v._key); partial.push(v); }
+        }
+        c.continue();
+      };
+    });
+  }
+
+  const getAllInventory = () => new Promise(r => { const q = db.transaction('inventory', 'readonly').objectStore('inventory').getAll(); q.onsuccess = () => r(q.result || []); });
+  async function saveInventoryItem(item) { const tx = db.transaction('inventory', 'readwrite'); tx.objectStore('inventory').put(item); await txDone(tx); await refreshBadges(); }
+  async function deleteInventoryItem(key) { const tx = db.transaction('inventory', 'readwrite'); tx.objectStore('inventory').delete(key); await txDone(tx); await refreshBadges(); }
+  async function refreshBadges() {
+    const cCount = await new Promise(r => { const q = db.transaction('catalog', 'readonly').objectStore('catalog').count(); q.onsuccess = () => r(q.result); });
+    const inv = await getAllInventory();
+    document.getElementById('catalogBadge').textContent = `XML: ${cCount}`;
+    document.getElementById('countBadge').textContent = `Λίστα: ${inv.length}`;
+  }
+
+  // XML Import & Mapping
+  let lastXmlDoc = null;
+  const dropzone = document.getElementById('xmlDropzone'), xmlInput = document.getElementById('xmlFileInput'),
+        xmlStatus = document.getElementById('xmlStatus'), btnRemap = document.getElementById('btnRemapXml');
+  dropzone.addEventListener('click', () => xmlInput.click());
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', (e) => { e.preventDefault(); dropzone.classList.remove('drag'); if (e.dataTransfer.files[0]) handleXml(e.dataTransfer.files[0]); });
+  xmlInput.addEventListener('change', (e) => e.target.files[0] && handleXml(e.target.files[0]));
+
+  const detectNode = (doc) => ['product','item','entry','offer','record'].find(t => doc.getElementsByTagName(t).length) || '';
+  const childTags = (doc, node) => {
+    const list = doc.getElementsByTagName(node); if (!list.length) return [];
+    const s = new Set();
+    for (let i = 0; i < Math.min(15, list.length); i++) Array.from(list[i].children).forEach(c => s.add(c.tagName));
+    return Array.from(s);
+  };
+  const pickTag = (tags, cands) => { const m = new Map(tags.map(t => [t.toLowerCase(), t])); return cands.map(c => m.get(c)).find(Boolean) || ''; };
+  const parseNum = (raw) => { const n = Number(String(raw ?? '').trim().replace(',', '.')); return String(raw ?? '').trim() !== '' && Number.isFinite(n) ? n : null; };
+
+  async function handleXml(file) {
+    const doc = new DOMParser().parseFromString(await file.text(), 'application/xml');
+    if (doc.querySelector('parsererror')) return (xmlStatus.textContent = '❌ Σφάλμα XML.');
+    lastXmlDoc = doc;
+    const node = detectNode(doc);
+    if (!node) return (xmlStatus.textContent = '❌ Δεν βρέθηκε tag προϊόντος.');
+    btnRemap.disabled = false;
+    const tags = childTags(doc, node);
+    const map = {
+      node, id: pickTag(tags, ['id','g:id','product_id']), name: pickTag(tags, ['name','title','g:title']),
+      mpn: pickTag(tags, ['mpn','g:mpn']), barcode: pickTag(tags, ['ean','barcode','gtin','g:gtin']),
+      sku: pickTag(tags, ['sku','code']), stock: pickTag(tags, ['stock','quantity','qty','availability']),
+    };
+    if (!map.name || (!map.barcode && !map.mpn && !map.sku)) openMapping(doc, map);
+    else await applyMapping(doc, map);
+  }
+
+  async function applyMapping(doc, m) {
+    const nodes = Array.from(doc.getElementsByTagName(m.node));
+    const txt = (el, tag) => tag ? (el.getElementsByTagName(tag)[0]?.textContent || '').trim() : '';
+    const items = nodes.map(el => ({
+      productId: txt(el, m.id), name: txt(el, m.name) || 'Χωρίς όνομα', mpn: txt(el, m.mpn),
+      barcode: txt(el, m.barcode), sku: txt(el, m.sku), xmlStock: parseNum(txt(el, m.stock)),
+    }));
+    await replaceCatalog(items);
+    xmlStatus.textContent = `✅ Εισήχθησαν ${items.length} προϊόντα.`;
+    toast(`XML: ${items.length} προϊόντα`);
+  }
+
+  function fillSel(sel, opts, val) { sel.innerHTML = '<option value="">—</option>' + opts.map(o => `<option value="${o}">${o}</option>`).join(''); sel.value = val || ''; }
+  function openMapping(doc, cur) {
+    const tags = new Set(); doc.querySelectorAll('*').forEach(el => { if (el.children.length >= 2) tags.add(el.tagName); });
+    const mmNode = document.getElementById('mmNode');
+    mmNode.innerHTML = Array.from(tags).map(n => `<option value="${n}">${n}</option>`).join('');
+    mmNode.value = cur.node || '';
+    const fill = () => {
+      const ch = childTags(doc, mmNode.value);
+      fillSel(document.getElementById('mmId'), ch, cur.id); fillSel(document.getElementById('mmName'), ch, cur.name);
+      fillSel(document.getElementById('mmMpn'), ch, cur.mpn); fillSel(document.getElementById('mmBarcode'), ch, cur.barcode);
+      fillSel(document.getElementById('mmSku'), ch, cur.sku); fillSel(document.getElementById('mmStock'), ch, cur.stock);
+    };
+    fill(); mmNode.onchange = fill; document.getElementById('mappingModal').classList.add('open');
+  }
+  btnRemap.addEventListener('click', () => lastXmlDoc && openMapping(lastXmlDoc, { node: detectNode(lastXmlDoc) }));
+  document.getElementById('mmClose').addEventListener('click', () => document.getElementById('mappingModal').classList.remove('open'));
+  document.getElementById('mmApply').addEventListener('click', async () => {
+    const m = { node: mmNode.value, id: mmId.value, name: mmName.value, mpn: mmMpn.value, barcode: mmBarcode.value, sku: mmSku.value, stock: mmStock.value };
+    document.getElementById('mappingModal').classList.remove('open'); await applyMapping(lastXmlDoc, m);
+  });
+  document.getElementById('btnClearCatalog').addEventListener('click', async () => {
+    if (confirm('Διαγραφή καταλόγου XML;')) { await replaceCatalog([]); xmlStatus.textContent = 'Διαγράφηκε.'; }
+  });
+
+  // Camera
+  let html5Qr = null, camRunning = false, camPaused = false, torchOn = false;
+  const cameraSelect = document.getElementById('cameraSelect'), btnToggleCam = document.getElementById('btnToggleCam'),
+        btnTorch = document.getElementById('btnTorch'), btnPause = document.getElementById('btnPauseResume');
+
+  async function loadCameras() {
+    if (!window.Html5Qrcode) return;
+    try {
+      const cams = await Html5Qrcode.getCameras();
+      cameraSelect.innerHTML = cams.map(c => `<option value="${c.id}">${c.label || c.id}</option>`).join('');
+      const back = cams.find(c => /back|rear|environment/i.test(c.label));
+      if (back) cameraSelect.value = back.id;
+    } catch (_) {}
+  }
+
+  async function startCamera() {
+    html5Qr = html5Qr || new Html5Qrcode('reader');
+    const camId = cameraSelect.value ? { deviceId: { exact: cameraSelect.value } } : { facingMode: 'environment' };
+    try {
+      await html5Qr.start(camId, { fps: 15, qrbox: { width: 260, height: 140 }, experimentalFeatures: { useBarCodeDetectorIfSupported: true } }, onScan, () => {});
+      camRunning = true; camPaused = false; btnToggleCam.textContent = 'Διακοπή'; btnToggleCam.classList.replace('btn-primary', 'btn-danger');
+      btnPause.disabled = false;
+      const caps = html5Qr.getRunningTrackCameraCapabilities();
+      btnTorch.disabled = !caps.torchFeature().isSupported();
+      const z = caps.zoomFeature();
+      if (z.isSupported()) {
+        const wrap = document.getElementById('zoomWrap'), rng = document.getElementById('zoomRange'), val = document.getElementById('zoomVal');
+        wrap.style.display = 'block'; rng.min = z.min(); rng.max = z.max(); rng.value = z.value() || z.min();
+        val.textContent = Number(rng.value).toFixed(1) + 'x';
+        rng.oninput = () => { val.textContent = Number(rng.value).toFixed(1) + 'x'; z.apply(Number(rng.value)); };
+      }
+      loadCameras();
+    } catch (_) { toast('Σφάλμα κάμερας (HTTPS/άδειες)'); }
+  }
+  async function stopCamera() {
+    if (html5Qr && camRunning) await html5Qr.stop().catch(() => {});
+    camRunning = false; camPaused = false; torchOn = false;
+    btnToggleCam.textContent = 'Έναρξη'; btnToggleCam.classList.replace('btn-danger', 'btn-primary');
+    btnTorch.disabled = true; btnPause.disabled = true; document.getElementById('zoomWrap').style.display = 'none';
+  }
+  btnToggleCam.addEventListener('click', () => camRunning ? stopCamera() : startCamera());
+  btnTorch.addEventListener('click', async () => { torchOn = !torchOn; await html5Qr.getRunningTrackCameraCapabilities().torchFeature().apply(torchOn).catch(() => {}); });
+  btnPause.addEventListener('click', () => {
+    if (!camRunning) return;
+    if (camPaused) { html5Qr.resume(); camPaused = false; btnPause.textContent = '⏸ Παύση'; }
+    else { html5Qr.pause(true); camPaused = true; btnPause.textContent = '▶️ Συνέχεια'; }
+  });
+  document.getElementById('photoInput').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { onScan(await new Html5Qrcode('reader').scanFile(f, true)); } catch (_) { toast('Δεν βρέθηκε barcode'); }
+    e.target.value = '';
+  });
+
+  // Search + HID
+  const hidInput = document.getElementById('hidInput'), searchResults = document.getElementById('searchResults');
+  let kbVisible = false, searchTimer;
+  document.getElementById('btnToggleKeyboard').addEventListener('click', () => {
+    kbVisible = !kbVisible; hidInput.setAttribute('inputmode', kbVisible ? 'text' : 'none');
+    document.getElementById('btnToggleKeyboard').textContent = kbVisible ? '⌨️ Ενεργό' : '⌨️ Κρυφό'; hidInput.focus();
+  });
+  hidInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const val = hidInput.value.trim();
+    searchTimer = setTimeout(async () => {
+      if (val.length < 2) { searchResults.style.display = 'none'; return; }
+      const hits = await searchCatalog(val, 10);
+      searchResults.innerHTML = hits.length
+        ? hits.map((h, i) => `<button type="button" class="search-item" data-i="${i}"><div><b>${h.name}</b></div><div class="meta">MPN: ${h.mpn || '-'} · SKU: ${h.sku || '-'} · EAN: ${h.barcode || '-'}</div></button>`).join('')
+        : '<div class="search-item" style="color:var(--muted)">Δεν βρέθηκε. Πάτα 🔍 για νέο προϊόν.</div>';
+      searchResults.style.display = 'flex';
+      searchResults.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => {
+        searchResults.style.display = 'none'; hidInput.value = ''; openModal(hits[Number(b.dataset.i)], null);
+      }));
+    }, 170);
+  });
+  const submitManual = async () => {
+    const val = hidInput.value.trim(); if (!val) return;
+    hidInput.value = ''; searchResults.style.display = 'none';
+    openModal((await searchCatalog(val, 1))[0] || null, val);
+  };
+  hidInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitManual(); } });
+  document.getElementById('btnManualSearch').addEventListener('click', submitManual);
+
+  // Modal
+  let activeKey = null, activeUnknown = false, activeXmlStock = null, activeExisting = 0, qtyMode = 'add';
+  const pm = document.getElementById('productModal');
+  async function onScan(code) {
+    beep(); vibrate();
+    if (camRunning && !camPaused && document.getElementById('optAutoPause').checked) { html5Qr.pause(true); camPaused = true; btnPause.textContent = '▶️ Συνέχεια'; }
+    openModal((await searchCatalog(code, 1))[0] || null, code);
+  }
+  async function openModal(found, rawCode) {
+    const inv = await getAllInventory();
+    if (found) {
+      activeUnknown = false; activeKey = found._key; activeXmlStock = found.xmlStock ?? null;
+      pmName.value = found.name || ''; pmProductId.value = found.productId || ''; pmMpn.value = found.mpn || '';
+      pmBarcode.value = found.barcode || ''; pmSku.value = found.sku || '';
+      document.getElementById('pmUnknownNote').style.display = 'none';
+    } else {
+      activeUnknown = true; activeKey = 'UNK_' + norm(rawCode); activeXmlStock = null;
+      pmName.value = ''; pmProductId.value = ''; pmMpn.value = ''; pmBarcode.value = rawCode || ''; pmSku.value = '';
+      document.getElementById('pmUnknownNote').style.display = 'block';
+    }
+    const ex = inv.find(x => x.key === activeKey);
+    if (ex) {
+      activeExisting = Number(ex.countedStock) || 0; document.getElementById('pmExistingQty').textContent = activeExisting;
+      document.getElementById('pmExistingBox').style.display = 'block'; qtyMode = 'add';
+      modeAdd.classList.add('active'); modeReplace.classList.remove('active');
+    } else { activeExisting = 0; document.getElementById('pmExistingBox').style.display = 'none'; }
+    pmQty.value = 1; pm.classList.add('open');
+  }
+  modeAdd.addEventListener('click', () => { qtyMode = 'add'; modeAdd.classList.add('active'); modeReplace.classList.remove('active'); });
+  modeReplace.addEventListener('click', () => { qtyMode = 'replace'; modeReplace.classList.add('active'); modeAdd.classList.remove('active'); });
+  document.querySelectorAll('[data-delta]').forEach(b => b.addEventListener('click', () => { pmQty.value = Math.max(0, (Number(pmQty.value) || 0) + Number(b.dataset.delta)); }));
+  document.getElementById('pmClose').addEventListener('click', () => pm.classList.remove('open'));
+  document.getElementById('pmSave').addEventListener('click', async () => {
+    const qty = Number(pmQty.value) || 0;
+    const finalQty = (activeExisting > 0 && qtyMode === 'add') ? activeExisting + qty : qty;
+    await saveInventoryItem({
+      key: activeKey, productId: pmProductId.value.trim(), name: pmName.value.trim() || 'Άγνωστο προϊόν',
+      mpn: pmMpn.value.trim(), barcode: pmBarcode.value.trim(), sku: pmSku.value.trim(),
+      countedStock: finalQty, xmlStock: activeXmlStock, isUnknown: activeUnknown, updatedAt: Date.now(),
+    });
+    pm.classList.remove('open'); toast(`Αποθηκεύτηκε: ${finalQty}`);
+    if (camRunning && camPaused && document.getElementById('optAutoPause').checked) { html5Qr.resume(); camPaused = false; btnPause.textContent = '⏸ Παύση'; }
+  });
+
+  // Inventory List
+  let curFilter = 'all';
+  document.querySelectorAll('.chip[data-filter]').forEach(c => c.addEventListener('click', () => {
+    document.querySelectorAll('.chip[data-filter]').forEach(x => x.classList.remove('active'));
+    c.classList.add('active'); curFilter = c.dataset.filter; renderInventory();
+  }));
+  document.getElementById('listSearch').addEventListener('input', renderInventory);
+
+  async function renderInventory() {
+    const all = (await getAllInventory()).sort((a, b) => b.updatedAt - a.updatedAt);
+    document.getElementById('fAll').textContent = all.length;
+    document.getElementById('fDiff').textContent = all.filter(i => i.xmlStock !== null && i.countedStock !== i.xmlStock).length;
+    document.getElementById('fUnknown').textContent = all.filter(i => i.isUnknown).length;
+    const q = document.getElementById('listSearch').value.trim().toLowerCase();
+    const list = all.filter(i => (curFilter !== 'diff' || (i.xmlStock !== null && i.countedStock !== i.xmlStock))
+      && (curFilter !== 'unknown' || i.isUnknown)
+      && (!q || `${i.name} ${i.mpn} ${i.sku} ${i.barcode}`.toLowerCase().includes(q)));
+    const el = document.getElementById('inventoryList');
+    if (!list.length) return (el.innerHTML = '<div class="card" style="color:var(--muted)">Δεν υπάρχουν εγγραφές.</div>');
+    el.innerHTML = list.map(i => {
+      const hasXml = i.xmlStock !== null && i.xmlStock !== undefined;
+      const diff = hasXml ? i.countedStock - i.xmlStock : null;
+      const cls = diff === null ? '' : diff > 0 ? 'var-pos' : diff < 0 ? 'var-neg' : '';
+      return `<div class="item-card">
+        <div class="item-top"><div class="item-title">${i.name}</div><span class="qty-pill">${i.countedStock}</span></div>
+        <div class="meta"><span>ID: ${i.productId || '-'}</span><span>MPN: ${i.mpn || '-'}</span><span>EAN: ${i.barcode || '-'}</span><span>XML: ${hasXml ? i.xmlStock : '—'}</span><span class="${cls}">Διαφ: ${diff === null ? '—' : diff}</span></div>
+        <div class="row"><button class="btn btn-sm btn-danger" data-del="${encodeURIComponent(i.key)}">Διαγραφή</button></div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', async () => { await deleteInventoryItem(decodeURIComponent(b.dataset.del)); renderInventory(); }));
+  }
+
+  // Export (exact template from export_products_2026.12.28_13-22-44.xlsx)
+  const EXPORT_HEADERS = [
+    'Product ID',
+    'Product Combinations ID',
+    'Όνομα προϊόντος',
+    'Reference code',
+    'Enabled',
+    'Ποσότητα',
+    'Displayed text when in-stock',
+  ];
+  async function exportRows() {
+    return (await getAllInventory()).map(i => ({
+      'Product ID': i.productId || '',
+      'Product Combinations ID': '',
+      'Όνομα προϊόντος': i.name,
+      'Reference code': i.mpn || '',
+      'Enabled': 1,
+      'Ποσότητα': Number(i.countedStock) || 0,
+      'Displayed text when in-stock': 'Άμεση παραλαβή',
+    }));
+  }
+  document.getElementById('btnExportXlsx').addEventListener('click', async () => {
+    const rows = await exportRows(); if (!rows.length) return toast('Κενή λίστα');
+    const ws = XLSX.utils.json_to_sheet(rows, { header: EXPORT_HEADERS });
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Export');
+    XLSX.writeFile(wb, `export_products_${new Date().toISOString().slice(0,10)}.xlsx`);
+  });
+  document.getElementById('btnExportCsv').addEventListener('click', async () => {
+    const rows = await exportRows(); if (!rows.length) return toast('Κενή λίστα');
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const blob = new Blob(['\uFEFF' + [EXPORT_HEADERS.join(';'), ...rows.map(r => EXPORT_HEADERS.map(k => esc(r[k])).join(';'))].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `export_products_${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  });
+
+  // Backup & Clear
+  document.getElementById('btnBackupJson').addEventListener('click', async () => {
+    const blob = new Blob([JSON.stringify(await getAllInventory(), null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `backup_${new Date().toISOString().slice(0,10)}.json`; a.click();
+  });
+  document.getElementById('restoreJsonInput').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const arr = JSON.parse(await f.text());
+    for (const item of (Array.isArray(arr) ? arr : arr.inventory || [])) if (item?.key) await saveInventoryItem(item);
+    renderInventory(); toast('Επαναφορά OK'); e.target.value = '';
+  });
+  document.getElementById('btnClearInventory').addEventListener('click', async () => {
+    if (!confirm('Καθαρισμός όλης της λίστας;')) return;
+    const tx = db.transaction('inventory', 'readwrite'); tx.objectStore('inventory').clear(); await txDone(tx); refreshBadges(); renderInventory();
+  });
+
+  openDB().then(() => { refreshBadges(); loadCameras(); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "Stock & Barcode Inventory",
+  "short_name": "StockScan",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "lang": "el",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%230b1120'/%3E%3Crect x='36' y='52' width='16' height='88' fill='%233b82f6'/%3E%3Crect x='64' y='52' width='10' height='88' fill='%23f1f5f9'/%3E%3Crect x='86' y='52' width='22' height='88' fill='%23f1f5f9'/%3E%3Crect x='120' y='52' width='12' height='88' fill='%2310b981'/%3E%3Crect x='144' y='52' width='14' height='88' fill='%23f1f5f9'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
